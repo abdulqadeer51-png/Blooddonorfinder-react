@@ -27,6 +27,7 @@ export default function DonatePage({
   const [city, setCity] = useState(user.city || '');
   const [area, setArea] = useState('');
   const [available, setAvailable] = useState(true);
+  const [sharePhone, setSharePhone] = useState(true);
   const [error, setError] = useState('');
 
   const buildDraft = () => ({
@@ -36,6 +37,7 @@ export default function DonatePage({
     city: city.trim() || 'Peshawar',
     area: area.trim(),
     available,
+    sharePhone,
     verified: true,
     postedAt: new Date().toLocaleDateString('en-US', {
       month: 'short',
@@ -238,6 +240,31 @@ export default function DonatePage({
                   checked={available}
                   onChange={setAvailable}
                   label="Toggle availability to donate"
+                />
+              </div>
+
+              <div className="divider-line" />
+
+              <div className="toggle-card-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div className="gloss-icon-badge round">
+                    <Phone size={19} />
+                  </div>
+                  <div>
+                    <div className="card-section-title" style={{ fontSize: 16 }}>
+                      Share Phone Number
+                    </div>
+                    <div className="card-section-sub">
+                      {sharePhone
+                        ? 'Public – recipients can call or WhatsApp you.'
+                        : 'Private – your phone number stays hidden.'}
+                    </div>
+                  </div>
+                </div>
+                <GlossySwitch
+                  checked={sharePhone}
+                  onChange={setSharePhone}
+                  label="Toggle phone number visibility"
                 />
               </div>
             </div>

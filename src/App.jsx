@@ -436,6 +436,7 @@ export default function App() {
       />
       <DonorDetailModal
         donor={selectedDonor}
+        currentUserId={firebaseUser?.uid || ''}
         onClose={() => setSelectedDonor(null)}
       />
       <PreviewListingModal

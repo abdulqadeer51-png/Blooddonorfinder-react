@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bell,
   CheckCircle2,
@@ -13,11 +13,53 @@ import {
   X,
 } from 'lucide-react';
 import { BloodDropLogo } from './Artwork';
+import { fetchDonorPhone } from '../services/donorService';
 
-export function DonorDetailModal({ donor, onClose }) {
+export function DonorDetailModal({ donor, currentUserId, onClose }) {
   if (!donor) return null;
+  return (
+    <DonorDetailContent
+      key={donor.id}
+      donor={donor}
+      currentUserId={currentUserId}
+      onClose={onClose}
+    />
+  );
+}
 
-  const cleanPhone = (donor.phone || '').replace(/[^\d+]/g, '');
+function DonorDetailContent({ donor, currentUserId, onClose }) {
+  const isOwner = Boolean(currentUserId && donor.ownerId === currentUserId);
+  const canReadContact = donor.sharePhone || isOwner;
+  const [phone, setPhone] = useState(donor.phone || '');
+  const [loadingPhone, setLoadingPhone] = useState(!donor.phone && canReadContact);
+  const [phoneError, setPhoneError] = useState('');
+
+  useEffect(() => {
+    if (donor.phone || !canReadContact) return;
+    let active = true;
+    fetchDonorPhone(donor.id)
+      .then((value) => {
+        if (!active) return;
+        setPhone(value || '');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setPhoneError(
+          err?.code === 'permission-denied'
+            ? 'Sign in or check rules to view phone.'
+            : 'Phone number unavailable.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingPhone(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [donor.id, donor.phone, canReadContact]);
+
+  const cleanPhone = (phone || '').replace(/[^\d+]/g, '');
+  const hasPhone = Boolean(cleanPhone);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -52,15 +94,30 @@ export function DonorDetailModal({ donor, onClose }) {
             </div>
           </div>
           <div className="info-tile">
-            <div className="info-tile-label">Verification</div>
+            <div className="info-tile-label">Phone Privacy</div>
             <div className="info-tile-value" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <ShieldCheck size={15} color="#22C55E" />
-              Verified
+              {donor.sharePhone ? (
+                <>
+                  <ShieldCheck size={15} color="#22C55E" />
+                  Public
+                </>
+              ) : (
+                <>
+                  <Lock size={14} className="red-icon" />
+                  Private
+                </>
+              )}
             </div>
           </div>
           <div className="info-tile">
             <div className="info-tile-label">Mobile Number</div>
-            <div className="info-tile-value">{donor.phone || 'Not provided'}</div>
+            <div className="info-tile-value">
+              {!canReadContact
+                ? 'Hidden by donor'
+                : loadingPhone
+                  ? 'Loading...'
+                  : phone || phoneError || 'Not added'}
+            </div>
           </div>
           <div className="info-tile">
             <div className="info-tile-label">Posted On</div>
@@ -68,23 +125,44 @@ export function DonorDetailModal({ donor, onClose }) {
           </div>
         </div>
 
-        <div className="input-stack">
-          <a href={`tel:${cleanPhone}`} className="btn-primary-gloss full">
-            <Phone size={18} />
-            <span>Call Donor</span>
-          </a>
-          <a
-            href={`https://wa.me/${cleanPhone.replace(/\+/g, '')}?text=${encodeURIComponent(
-              `Assalam o Alaikum ${donor.fullName}, I found your ${donor.bloodGroup} blood donor listing on Blood Donor Finder.`
-            )}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-outline-red full"
+        {hasPhone && canReadContact ? (
+          <div className="input-stack">
+            <a href={`tel:${cleanPhone}`} className="btn-primary-gloss full">
+              <Phone size={18} />
+              <span>Call Donor</span>
+            </a>
+            <a
+              href={`https://wa.me/${cleanPhone.replace(/\+/g, '')}?text=${encodeURIComponent(
+                `Assalam o Alaikum ${donor.fullName}, I found your ${donor.bloodGroup} blood donor listing on Blood Donor Finder.`
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-outline-red full"
+            >
+              <MessageCircle size={18} />
+              <span>Send WhatsApp Message</span>
+            </a>
+          </div>
+        ) : (
+          <div
+            style={{
+              padding: '13px 16px',
+              borderRadius: 14,
+              background: 'var(--bg-input)',
+              border: '1px solid var(--border-card)',
+              color: 'var(--text-secondary)',
+              fontSize: 13.5,
+              fontWeight: 600,
+              textAlign: 'center',
+            }}
           >
-            <MessageCircle size={18} />
-            <span>Send WhatsApp Message</span>
-          </a>
-        </div>
+            {!canReadContact
+              ? 'This donor has chosen to keep their phone number private.'
+              : loadingPhone
+                ? 'Fetching donor contact from Firestore...'
+                : phoneError || 'No contact phone number was saved for this listing.'}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -124,8 +202,17 @@ export function PreviewListingModal({ draft, onClose, onConfirmPublish }) {
           </div>
           <div className="post-card-footer">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700 }}>
-              <Phone size={15} className="red-icon" />
-              {draft.phone}
+              {draft.sharePhone ? (
+                <>
+                  <Phone size={15} className="red-icon" />
+                  {draft.phone}
+                </>
+              ) : (
+                <>
+                  <Lock size={15} className="red-icon" />
+                  Phone Private
+                </>
+              )}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700 }}>
               <Droplet size={15} className="red-icon" fill="currentColor" />

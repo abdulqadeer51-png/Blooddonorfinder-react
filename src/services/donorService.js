@@ -21,9 +21,10 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { auth, db, googleProvider, storage } from './firebaseConfig';
 
-// Update these names if your Flutter app uses different Firestore collection names.
+// Exact Firestore collection names matching the Flutter Blood Donor Finder app
 export const COLLECTIONS = {
   donors: 'donors',
+  donorContacts: 'donorContacts',
   users: 'users',
 };
 
@@ -86,27 +87,27 @@ function toTimestampMs(value) {
 }
 
 /**
- * Normalizes Firestore documents so records created by Flutter or React map cleanly.
+ * Normalizes Firestore `donors` documents using the exact Flutter schema:
+ * { area, available, blood, city, createdAt, name, sharePhone, userId }
  */
 export function normalizeDonor(id, data = {}) {
   return {
     id,
-    ownerId: data.ownerId || data.userId || data.uid || data.createdBy || '',
-    fullName: data.fullName || data.name || data.donorName || 'Anonymous Donor',
-    bloodGroup: data.bloodGroup || data.bloodType || data.blood_group || 'O+',
-    city: data.city || data.location || 'Peshawar',
-    area: data.area || data.locality || data.address || '',
-    phone: data.phone || data.mobile || data.mobileNumber || data.phoneNumber || '',
+    ownerId: data.userId || data.ownerId || data.uid || '',
+    fullName: data.name || data.fullName || data.donorName || 'Anonymous Donor',
+    bloodGroup: data.blood || data.bloodGroup || data.bloodType || 'O+',
+    city: data.city || '',
+    area: data.area || '',
+    phone: data.phone || '',
+    sharePhone: Boolean(data.sharePhone),
     available:
       typeof data.available === 'boolean'
         ? data.available
         : typeof data.isAvailable === 'boolean'
           ? data.isAvailable
-          : typeof data.is_available === 'boolean'
-            ? data.is_available
-            : true,
-    verified: typeof data.verified === 'boolean' ? data.verified : true,
-    postedAt: formatPostedDate(data.postedAt || data.createdAt),
+          : true,
+    verified: true,
+    postedAt: formatPostedDate(data.createdAt || data.postedAt),
     sortTime: toTimestampMs(data.createdAt) || toTimestampMs(data.postedAt),
   };
 }
@@ -120,7 +121,7 @@ export function normalizeUser(firebaseUser, docData = {}) {
       firebaseUser.displayName ||
       (firebaseUser.email ? firebaseUser.email.split('@')[0] : 'Donor'),
     email: docData.email || firebaseUser.email || '',
-    phone: docData.phone || docData.mobile || docData.mobileNumber || '',
+    phone: docData.phone || docData.mobile || '',
     city: docData.city || '',
     photoUrl: docData.photoUrl || docData.photoURL || firebaseUser.photoURL || '',
   };
@@ -143,44 +144,48 @@ export async function signUpWithEmail({ fullName, email, password }) {
   if (name) {
     await updateProfile(cred.user, { displayName: name });
   }
-  await setDoc(
-    doc(db, COLLECTIONS.users, cred.user.uid),
-    {
-      uid: cred.user.uid,
-      fullName: name || email.split('@')[0],
-      name: name || email.split('@')[0],
-      email: email.trim(),
-      phone: '',
-      city: '',
-      photoUrl: '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
+  try {
+    await setDoc(
+      doc(db, COLLECTIONS.users, cred.user.uid),
+      {
+        uid: cred.user.uid,
+        name: name || email.split('@')[0],
+        email: email.trim(),
+        phone: '',
+        city: '',
+        photoUrl: '',
+        createdAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch {
+    // Allow sign-up even if Firestore rules don't define a `users` collection
+  }
   return cred.user;
 }
 
 export async function signInWithGoogle() {
   const cred = await signInWithPopup(auth, googleProvider);
-  const userRef = doc(db, COLLECTIONS.users, cred.user.uid);
-  const snap = await getDoc(userRef);
-  if (!snap.exists()) {
-    await setDoc(
-      userRef,
-      {
-        uid: cred.user.uid,
-        fullName: cred.user.displayName || 'User',
-        name: cred.user.displayName || 'User',
-        email: cred.user.email || '',
-        phone: cred.user.phoneNumber || '',
-        city: '',
-        photoUrl: cred.user.photoURL || '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
+  try {
+    const userRef = doc(db, COLLECTIONS.users, cred.user.uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      await setDoc(
+        userRef,
+        {
+          uid: cred.user.uid,
+          name: cred.user.displayName || 'User',
+          email: cred.user.email || '',
+          phone: cred.user.phoneNumber || '',
+          city: '',
+          photoUrl: cred.user.photoURL || '',
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+  } catch {
+    // Ignore if `users` collection rules are restricted
   }
   return cred.user;
 }
@@ -207,8 +212,8 @@ export async function saveUserProfile(user) {
     userRef,
     {
       uid: user.uid,
-      fullName: user.fullName,
       name: user.fullName,
+      fullName: user.fullName,
       email: user.email,
       phone: user.phone || '',
       city: user.city || '',
@@ -226,18 +231,22 @@ export async function uploadProfilePhoto(uid, file) {
   const fileRef = ref(storage, `avatars/${uid}/${Date.now()}_${file.name}`);
   await uploadBytes(fileRef, file);
   const url = await getDownloadURL(fileRef);
-  await setDoc(
-    doc(db, COLLECTIONS.users, uid),
-    { photoUrl: url, photoURL: url, updatedAt: serverTimestamp() },
-    { merge: true }
-  );
+  try {
+    await setDoc(
+      doc(db, COLLECTIONS.users, uid),
+      { photoUrl: url, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  } catch {
+    // Profile photo URL is still updated on Firebase Auth below
+  }
   if (auth.currentUser) {
     await updateProfile(auth.currentUser, { photoURL: url });
   }
   return url;
 }
 
-/* ==================== DONORS / POSTS ==================== */
+/* ==================== DONORS & DONOR CONTACTS ==================== */
 
 export function subscribeToDonors(onData, onError) {
   const colRef = collection(db, COLLECTIONS.donors);
@@ -255,36 +264,58 @@ export function subscribeToDonors(onData, onError) {
   );
 }
 
+/**
+ * Fetches private contact phone from `donorContacts/{donorId}` (matching Flutter schema).
+ */
+export async function fetchDonorPhone(donorId) {
+  const snap = await getDoc(doc(db, COLLECTIONS.donorContacts, donorId));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return data?.phone || null;
+}
+
+/**
+ * Writes exact Flutter schema:
+ * - `donors/{id}`: { area, available, blood, city, createdAt, name, sharePhone, userId }
+ * - `donorContacts/{id}`: { phone, userId }
+ */
 export async function createDonorListing(draft, uid) {
-  const payload = {
-    fullName: draft.fullName,
-    name: draft.fullName,
-    bloodGroup: draft.bloodGroup,
-    city: draft.city,
-    area: draft.area || '',
-    phone: draft.phone,
+  const donorPayload = {
+    area: (draft.area || '').trim(),
     available: Boolean(draft.available),
-    isAvailable: Boolean(draft.available),
-    verified: true,
-    ownerId: uid,
-    userId: uid,
-    postedAt: formatPostedDate(new Date()),
+    blood: draft.bloodGroup,
+    city: (draft.city || '').trim(),
     createdAt: serverTimestamp(),
+    name: (draft.fullName || '').trim(),
+    sharePhone: Boolean(draft.sharePhone),
+    userId: uid,
   };
-  const docRef = await addDoc(collection(db, COLLECTIONS.donors), payload);
-  return docRef.id;
+
+  const donorRef = await addDoc(collection(db, COLLECTIONS.donors), donorPayload);
+
+  if (draft.phone && draft.phone.trim()) {
+    await setDoc(doc(db, COLLECTIONS.donorContacts, donorRef.id), {
+      phone: draft.phone.trim(),
+      userId: uid,
+    });
+  }
+
+  return donorRef.id;
 }
 
 export async function updateDonorAvailability(id, available) {
   await updateDoc(doc(db, COLLECTIONS.donors, id), {
-    available,
-    isAvailable: available,
-    updatedAt: serverTimestamp(),
+    available: Boolean(available),
   });
 }
 
 export async function deleteDonorListing(id) {
   await deleteDoc(doc(db, COLLECTIONS.donors, id));
+  try {
+    await deleteDoc(doc(db, COLLECTIONS.donorContacts, id));
+  } catch {
+    // Some older donor documents may not have a matching donorContacts document
+  }
 }
 
 export function getFirebaseErrorMessage(error) {
