@@ -165,6 +165,7 @@ export async function signUpWithEmail({ fullName, email, password }) {
 }
 
 export async function signInWithGoogle() {
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, googleProvider);
   try {
     const userRef = doc(db, COLLECTIONS.users, cred.user.uid);
@@ -333,8 +334,12 @@ export function getFirebaseErrorMessage(error) {
       return 'Please enter a valid email address.';
     case 'auth/popup-closed-by-user':
       return 'Google sign-in popup was closed.';
-    case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Auth settings.';
+    case 'auth/popup-blocked':
+      return 'Popup was blocked by your browser. Please allow popups and try again.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
     case 'auth/operation-not-allowed':
       return 'This sign-in method is not enabled in Firebase Console.';
     case 'permission-denied':

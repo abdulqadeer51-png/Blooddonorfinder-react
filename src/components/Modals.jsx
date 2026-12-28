@@ -429,13 +429,13 @@ export function AuthModal({
           </button>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-          <BloodDropLogo size={58} showCross idSuffix="auth" />
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+          <BloodDropLogo size={46} showCross idSuffix="auth" />
         </div>
-        <h2 className="modal-title" style={{ marginBottom: 4 }}>
+        <h2 className="modal-title" style={{ marginBottom: 2 }}>
           {mode === 'login' ? 'Welcome Back' : 'Join the Network'}
         </h2>
-        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 18 }}>
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14 }}>
           Sign in with your Firebase account to sync with the Blood Donor Finder app.
         </p>
 
@@ -548,7 +548,7 @@ export function AuthModal({
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            margin: '16px 0',
+            margin: '12px 0',
             color: 'var(--text-muted)',
             fontSize: 12,
             fontWeight: 700,
