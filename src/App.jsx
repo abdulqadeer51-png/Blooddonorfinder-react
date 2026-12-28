@@ -5,6 +5,7 @@ import {
   FileText,
   HandHeart,
   Home,
+  LogIn,
   Moon,
   Search,
   Sun,
@@ -20,14 +21,23 @@ import {
 } from './components/Modals';
 import { INITIAL_NOTIFICATIONS } from './data/mockData';
 import {
-  loadDonors,
-  loadSignedIn,
+  createDonorListing,
+  deleteDonorListing,
+  fetchUserProfile,
+  getFirebaseErrorMessage,
   loadTheme,
-  loadUser,
-  saveDonors,
-  saveSignedIn,
+  normalizeUser,
+  resetPassword,
   saveTheme,
-  saveUser,
+  saveUserProfile,
+  signInWithEmail,
+  signInWithGoogle,
+  signOutUser,
+  signUpWithEmail,
+  subscribeToAuth,
+  subscribeToDonors,
+  updateDonorAvailability,
+  uploadProfilePhoto,
 } from './services/donorService';
 import HomePage from './pages/HomePage';
 import FindDonorPage from './pages/FindDonorPage';
@@ -43,17 +53,31 @@ const NAV_ITEMS = [
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
+const GUEST_USER = {
+  uid: '',
+  fullName: 'Guest User',
+  email: 'Not signed in',
+  phone: '',
+  city: 'Peshawar',
+  photoUrl: '',
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [theme, setTheme] = useState(loadTheme);
-  const [user, setUser] = useState(loadUser);
-  const [donors, setDonors] = useState(loadDonors);
-  const [signedIn, setSignedIn] = useState(loadSignedIn);
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState(GUEST_USER);
+
+  const [donors, setDonors] = useState([]);
+  const [donorsLoading, setDonorsLoading] = useState(true);
+  const [firestoreError, setFirestoreError] = useState('');
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
 
   const [selectedDonor, setSelectedDonor] = useState(null);
   const [previewDraft, setPreviewDraft] = useState(null);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -62,27 +86,51 @@ export default function App() {
     saveTheme(theme);
   }, [theme]);
 
-  useEffect(() => {
-    saveDonors(donors);
-  }, [donors]);
-
-  useEffect(() => {
-    saveUser(user);
-  }, [user]);
-
-  useEffect(() => {
-    saveSignedIn(signedIn);
-  }, [signedIn]);
-
   const showToast = (msg) => {
     setToast(msg);
     window.clearTimeout(window.__bdfToastTimer);
-    window.__bdfToastTimer = window.setTimeout(() => setToast(''), 2800);
+    window.__bdfToastTimer = window.setTimeout(() => setToast(''), 3200);
   };
 
+  // Subscribe to Firebase Auth
+  useEffect(() => {
+    const unsubscribe = subscribeToAuth(async (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        setUser(normalizeUser(fbUser));
+        try {
+          const profile = await fetchUserProfile(fbUser);
+          setUser(profile);
+        } catch {
+          // Keep basic Auth profile if Firestore rules restrict users doc read
+        }
+      } else {
+        setUser(GUEST_USER);
+      }
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Real-time Firestore donors subscription
+  useEffect(() => {
+    const unsubscribe = subscribeToDonors(
+      (items) => {
+        setDonors(items);
+        setDonorsLoading(false);
+        setFirestoreError('');
+      },
+      (err) => {
+        setDonorsLoading(false);
+        setFirestoreError(getFirebaseErrorMessage(err));
+      }
+    );
+    return () => unsubscribe();
+  }, [firebaseUser]);
+
   const myPosts = useMemo(
-    () => donors.filter((d) => d.ownerId === user.uid),
-    [donors, user.uid]
+    () => (firebaseUser ? donors.filter((d) => d.ownerId === firebaseUser.uid) : []),
+    [donors, firebaseUser]
   );
 
   const unreadCount = useMemo(
@@ -90,70 +138,111 @@ export default function App() {
     [notifications]
   );
 
+  const requireAuth = () => {
+    if (!firebaseUser) {
+      setAuthModalOpen(true);
+      showToast('Please sign in first.');
+      return false;
+    }
+    return true;
+  };
+
   const navigateTo = (tab) => {
     setActiveTab(tab);
     setNotifOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePublishDonor = (draft) => {
-    const newPost = {
-      ...draft,
-      id: `donor-${Date.now()}`,
-      ownerId: user.uid,
-    };
-    setDonors((prev) => [newPost, ...prev]);
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
-        title: 'Donation Listing Published',
-        message: `Your ${newPost.bloodGroup} donor listing in ${newPost.city} is now live.`,
-        time: 'Just now',
-        unread: true,
-      },
-      ...prev,
-    ]);
-    showToast('Donor listing published!');
-    navigateTo('posts');
+  const handlePublishDonor = async (draft) => {
+    if (!requireAuth()) return;
+    try {
+      await createDonorListing(draft, firebaseUser.uid);
+      setNotifications((prev) => [
+        {
+          id: `n-${Date.now()}`,
+          title: 'Donation Listing Published',
+          message: `Your ${draft.bloodGroup} donor listing in ${draft.city} is now live in Firestore.`,
+          time: 'Just now',
+          unread: true,
+        },
+        ...prev,
+      ]);
+      showToast('Donor listing published to Firebase!');
+      navigateTo('posts');
+    } catch (err) {
+      showToast(getFirebaseErrorMessage(err));
+    }
   };
 
-  const handleDeletePost = (id) => {
-    setDonors((prev) => prev.filter((item) => item.id !== id));
-    showToast('Donation post removed.');
+  const handleDeletePost = async (id) => {
+    if (!requireAuth()) return;
+    try {
+      await deleteDonorListing(id);
+      showToast('Donation post removed.');
+    } catch (err) {
+      showToast(getFirebaseErrorMessage(err));
+    }
   };
 
-  const handleTogglePostAvailability = (id) => {
-    setDonors((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, available: !item.available } : item
-      )
-    );
-    showToast('Availability status updated.');
+  const handleTogglePostAvailability = async (id) => {
+    if (!requireAuth()) return;
+    const target = donors.find((item) => item.id === id);
+    if (!target) return;
+    try {
+      await updateDonorAvailability(id, !target.available);
+      showToast('Availability status updated.');
+    } catch (err) {
+      showToast(getFirebaseErrorMessage(err));
+    }
   };
 
-  const handleSaveProfile = (nextUser) => {
-    setUser(nextUser);
-    showToast('Profile updated successfully!');
+  const handleSaveProfile = async (nextUser) => {
+    if (!requireAuth()) return;
+    try {
+      await saveUserProfile(nextUser);
+      setUser(nextUser);
+      showToast('Profile saved to Firebase!');
+    } catch (err) {
+      showToast(getFirebaseErrorMessage(err));
+    }
   };
 
-  const handleUploadPhoto = (dataUrl) => {
-    setUser((prev) => ({ ...prev, photoUrl: dataUrl }));
-    showToast('Profile photo updated!');
+  const handleUploadPhoto = async (file) => {
+    if (!requireAuth()) return;
+    try {
+      showToast('Uploading profile photo...');
+      const url = await uploadProfilePhoto(firebaseUser.uid, file);
+      setUser((prev) => ({ ...prev, photoUrl: url }));
+      showToast('Profile photo updated!');
+    } catch (err) {
+      showToast(getFirebaseErrorMessage(err));
+    }
   };
 
-  const handleLogout = () => {
-    setSignedIn(false);
-    showToast('Signed out securely.');
+  const handleLogout = async () => {
+    if (!firebaseUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    try {
+      await signOutUser();
+      showToast('Signed out securely.');
+    } catch (err) {
+      showToast(getFirebaseErrorMessage(err));
+    }
   };
 
-  const handleSignIn = ({ fullName, email }) => {
-    setUser((prev) => ({
-      ...prev,
-      fullName: fullName || prev.fullName,
-      email: email || prev.email,
-    }));
-    setSignedIn(true);
-    showToast('Welcome back!');
+  const wrapAuthAction = async (fn) => {
+    try {
+      const result = await fn();
+      setAuthModalOpen(false);
+      showToast('Signed in successfully!');
+      return result;
+    } catch (err) {
+      const friendly = new Error(getFirebaseErrorMessage(err));
+      friendly.friendlyMessage = getFirebaseErrorMessage(err);
+      throw friendly;
+    }
   };
 
   const handleMarkAllRead = () => {
@@ -164,7 +253,7 @@ export default function App() {
     <div className="app-shell">
       <div className="app-bg-glow" aria-hidden="true" />
 
-      {/* Sticky Top Header (Desktop Nav + Mobile Brand Bar) */}
+      {/* Sticky Top Header */}
       <header className="top-header">
         <div className="top-header-inner">
           <button
@@ -199,6 +288,16 @@ export default function App() {
           </nav>
 
           <div className="header-actions">
+            {authReady && !firebaseUser && (
+              <button
+                type="button"
+                className="btn-primary-gloss sm"
+                onClick={() => setAuthModalOpen(true)}
+              >
+                <LogIn size={15} />
+                <span>Sign In</span>
+              </button>
+            )}
             <button
               type="button"
               className="icon-circle-btn"
@@ -223,10 +322,42 @@ export default function App() {
 
       {/* Main Content */}
       <main className="main-content">
+        {firestoreError && (
+          <div
+            className="glass-card"
+            style={{
+              padding: '14px 18px',
+              marginBottom: 18,
+              borderColor: 'rgba(255,42,61,0.55)',
+              background: 'var(--bg-danger-soft)',
+              color: 'var(--text-red-soft)',
+              fontSize: 13.5,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>Firebase Notice: {firestoreError}</span>
+            {!firebaseUser && (
+              <button
+                type="button"
+                className="btn-primary-gloss sm"
+                onClick={() => setAuthModalOpen(true)}
+              >
+                Sign In Now
+              </button>
+            )}
+          </div>
+        )}
+
         {activeTab === 'home' && (
           <HomePage
             theme={theme}
             donors={donors}
+            loading={donorsLoading}
             onNavigate={navigateTo}
             onSelectDonor={setSelectedDonor}
           />
@@ -263,21 +394,25 @@ export default function App() {
           <ProfilePage
             theme={theme}
             user={user}
+            isSignedIn={Boolean(firebaseUser)}
             onToggleTheme={(isDark) => setTheme(isDark ? 'dark' : 'light')}
             onBack={() => navigateTo('home')}
-            onEditProfile={() => setEditProfileOpen(true)}
+            onEditProfile={() => {
+              if (requireAuth()) setEditProfileOpen(true);
+            }}
             onUploadPhoto={handleUploadPhoto}
             onLogout={handleLogout}
+            onSignInClick={() => setAuthModalOpen(true)}
             onGoDonate={() => navigateTo('donate')}
           />
         )}
       </main>
 
       <footer className="site-footer">
-        Blood Donor Finder &bull; Every Drop Counts &bull; Ready to connect with Firebase
+        Blood Donor Finder &bull; Every Drop Counts &bull; Connected to Firebase
       </footer>
 
-      {/* Mobile Floating Bottom Navigation Bar matching Flutter UI */}
+      {/* Mobile Floating Bottom Navigation Bar */}
       <nav className="bottom-nav" aria-label="Mobile navigation">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
           <button
@@ -314,7 +449,22 @@ export default function App() {
         onClose={() => setEditProfileOpen(false)}
         onSave={handleSaveProfile}
       />
-      <AuthModal open={!signedIn} onSignIn={handleSignIn} />
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onEmailSignIn={(email, password) =>
+          wrapAuthAction(() => signInWithEmail(email, password))
+        }
+        onEmailSignUp={(data) => wrapAuthAction(() => signUpWithEmail(data))}
+        onGoogleSignIn={() => wrapAuthAction(() => signInWithGoogle())}
+        onResetPassword={(email) =>
+          resetPassword(email).catch((err) => {
+            const friendly = new Error(getFirebaseErrorMessage(err));
+            friendly.friendlyMessage = getFirebaseErrorMessage(err);
+            throw friendly;
+          })
+        }
+      />
 
       {/* Toast */}
       {toast && (

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Camera,
   ChevronRight,
+  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -20,11 +21,13 @@ import { GlossySwitch } from '../components/UiAtoms';
 export default function ProfilePage({
   theme,
   user,
+  isSignedIn = true,
   onToggleTheme,
   onBack,
   onEditProfile,
   onUploadPhoto,
   onLogout,
+  onSignInClick,
   onGoDonate,
 }) {
   const fileRef = useRef(null);
@@ -32,13 +35,8 @@ export default function ProfilePage({
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUploadPhoto(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    onUploadPhoto(file);
+    e.target.value = '';
   };
 
   return (
@@ -201,15 +199,19 @@ export default function ProfilePage({
             <button
               type="button"
               className="detail-row action-row-btn"
-              onClick={onLogout}
+              onClick={isSignedIn ? onLogout : onSignInClick}
             >
               <div className="detail-row-left">
                 <span className="detail-row-icon">
-                  <LogOut size={18} />
+                  {isSignedIn ? <LogOut size={18} /> : <LogIn size={18} />}
                 </span>
                 <div>
-                  <div className="detail-row-label">Logout</div>
-                  <div className="detail-row-sub">Securely sign out of your account</div>
+                  <div className="detail-row-label">{isSignedIn ? 'Logout' : 'Sign In'}</div>
+                  <div className="detail-row-sub">
+                    {isSignedIn
+                      ? 'Securely sign out of your account'
+                      : 'Sign in with your Firebase account'}
+                  </div>
                 </div>
               </div>
               <ChevronRight size={20} color="var(--text-muted)" />
@@ -239,9 +241,13 @@ export default function ProfilePage({
           </section>
 
           {/* Full-width Logout Button matching first screenshot */}
-          <button type="button" className="btn-primary-gloss full" onClick={onLogout}>
-            <LogOut size={18} />
-            <span>Logout</span>
+          <button
+            type="button"
+            className="btn-primary-gloss full"
+            onClick={isSignedIn ? onLogout : onSignInClick}
+          >
+            {isSignedIn ? <LogOut size={18} /> : <LogIn size={18} />}
+            <span>{isSignedIn ? 'Logout' : 'Sign In with Firebase'}</span>
           </button>
         </div>
       </div>

@@ -247,38 +247,146 @@ function EditProfileForm({ user, onClose, onSave }) {
   );
 }
 
-export function AuthModal({ open, onSignIn }) {
+export function AuthModal({
+  open,
+  onClose,
+  onEmailSignIn,
+  onEmailSignUp,
+  onGoogleSignIn,
+  onResetPassword,
+}) {
   const [mode, setMode] = useState('login');
-  const [fullName, setFullName] = useState('Qadeer Malang');
-  const [email, setEmail] = useState('qadeermalang54@gmail.com');
-  const [password, setPassword] = useState('••••••••');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   if (!open) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSignIn({
-      fullName: mode === 'signup' ? fullName.trim() || 'Qadeer Malang' : undefined,
-      email: email.trim() || 'qadeermalang54@gmail.com',
-    });
+    setError('');
+    setInfo('');
+    if (!email.trim() || !password) {
+      setError('Please enter your email and password.');
+      return;
+    }
+    if (mode === 'signup' && !fullName.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        await onEmailSignIn(email, password);
+      } else {
+        await onEmailSignUp({ fullName, email, password });
+      }
+      setPassword('');
+    } catch (err) {
+      setError(err?.friendlyMessage || err?.message || 'Authentication failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      await onGoogleSignIn();
+    } catch (err) {
+      setError(err?.friendlyMessage || err?.message || 'Google sign-in failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgot = async () => {
+    setError('');
+    setInfo('');
+    if (!email.trim()) {
+      setError('Enter your email address first to reset your password.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await onResetPassword(email);
+      setInfo('Password reset link sent to your email.');
+    } catch (err) {
+      setError(err?.friendlyMessage || err?.message || 'Could not send reset email.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal-card" style={{ textAlign: 'center' }}>
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-card"
+        style={{ textAlign: 'center', position: 'relative' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {onClose && (
+          <button
+            type="button"
+            className="icon-circle-btn"
+            onClick={onClose}
+            aria-label="Close"
+            style={{ position: 'absolute', top: 18, right: 18, width: 36, height: 36 }}
+          >
+            <X size={16} />
+          </button>
+        )}
+
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
           <BloodDropLogo size={58} showCross idSuffix="auth" />
         </div>
         <h2 className="modal-title" style={{ marginBottom: 4 }}>
           {mode === 'login' ? 'Welcome Back' : 'Join the Network'}
         </h2>
-        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 20 }}>
-          Sign in to manage your blood donation listings.
-          <br />
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            (Demo mode — ready for Firebase Auth)
-          </span>
+        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 18 }}>
+          Sign in with your Firebase account to sync with the Blood Donor Finder app.
         </p>
+
+        {error && (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: 'var(--bg-danger-soft)',
+              border: '1px solid rgba(255,42,61,0.5)',
+              color: 'var(--text-red-soft)',
+              fontSize: 13,
+              fontWeight: 700,
+              textAlign: 'left',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {info && (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: 'var(--badge-avail-bg)',
+              border: '1px solid var(--badge-avail-border)',
+              color: 'var(--badge-avail-text)',
+              fontSize: 13,
+              fontWeight: 700,
+              textAlign: 'left',
+            }}
+          >
+            {info}
+          </div>
+        )}
 
         <form className="input-stack" onSubmit={handleSubmit}>
           {mode === 'signup' && (
@@ -292,6 +400,7 @@ export function AuthModal({ open, onSignIn }) {
                 placeholder="Full Name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
+                disabled={loading}
               />
             </div>
           )}
@@ -305,6 +414,8 @@ export function AuthModal({ open, onSignIn }) {
               placeholder="Email Address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={loading}
+              autoComplete="email"
             />
           </div>
           <div className="input-group">
@@ -317,12 +428,58 @@ export function AuthModal({ open, onSignIn }) {
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             />
           </div>
-          <button type="submit" className="btn-primary-gloss full" style={{ marginTop: 6 }}>
-            {mode === 'login' ? 'Sign In' : 'Create Account'}
+
+          {mode === 'login' && (
+            <div style={{ textAlign: 'right', marginTop: -4 }}>
+              <button
+                type="button"
+                onClick={handleForgot}
+                disabled={loading}
+                style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-red-soft)' }}
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn-primary-gloss full"
+            style={{ marginTop: 4, opacity: loading ? 0.72 : 1 }}
+            disabled={loading}
+          >
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            margin: '16px 0',
+            color: 'var(--text-muted)',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ flex: 1, height: 1, background: 'var(--border-divider)' }} />
+          OR
+          <span style={{ flex: 1, height: 1, background: 'var(--border-divider)' }} />
+        </div>
+
+        <button
+          type="button"
+          className="btn-outline-red full"
+          onClick={handleGoogle}
+          disabled={loading}
+        >
+          Continue with Google
+        </button>
 
         <button
           type="button"
@@ -332,7 +489,11 @@ export function AuthModal({ open, onSignIn }) {
             fontWeight: 700,
             color: 'var(--text-red-soft)',
           }}
-          onClick={() => setMode((m) => (m === 'login' ? 'signup' : 'login'))}
+          onClick={() => {
+            setError('');
+            setInfo('');
+            setMode((m) => (m === 'login' ? 'signup' : 'login'));
+          }}
         >
           {mode === 'login'
             ? "Don't have an account? Sign Up"

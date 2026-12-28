@@ -13,6 +13,7 @@ import { BannerWaves, BloodBagIllustration, EcgLine, GlowingDropHandsIllustratio
 export default function HomePage({
   theme,
   donors,
+  loading = false,
   onNavigate,
   onSelectDonor,
 }) {
@@ -105,41 +106,70 @@ export default function HomePage({
           </button>
         </div>
 
-        <div className="donors-grid">
-          {availableDonors.map((donor) => (
-            <article key={donor.id} className="glass-card interactive donor-card">
-              <div className="donor-card-top">
-                <div className="donor-card-person">
-                  <div className="donor-avatar">
-                    <User size={24} fill="currentColor" strokeWidth={1.6} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <h3 className="donor-name">{donor.fullName}</h3>
-                    <div className="donor-location">
-                      <MapPin size={13} className="red-icon" />
-                      <span>{donor.city}</span>
+        {loading ? (
+          <div className="glass-card empty-state-box" style={{ padding: '36px 20px' }}>
+            <Droplets size={34} className="red-icon" />
+            <div className="empty-state-title" style={{ fontSize: 18 }}>
+              Loading Donors...
+            </div>
+            <p className="empty-state-sub" style={{ marginBottom: 0 }}>
+              Syncing live listings from Firebase Firestore.
+            </p>
+          </div>
+        ) : availableDonors.length === 0 ? (
+          <div className="glass-card empty-state-box" style={{ padding: '36px 20px' }}>
+            <Droplets size={34} className="red-icon" />
+            <div className="empty-state-title" style={{ fontSize: 18 }}>
+              No Available Donors Yet
+            </div>
+            <p className="empty-state-sub">
+              Be the first to publish a donor listing or check your Firestore collection name.
+            </p>
+            <button
+              type="button"
+              className="btn-primary-gloss sm"
+              onClick={() => onNavigate('donate')}
+            >
+              Donate Blood
+            </button>
+          </div>
+        ) : (
+          <div className="donors-grid">
+            {availableDonors.map((donor) => (
+              <article key={donor.id} className="glass-card interactive donor-card">
+                <div className="donor-card-top">
+                  <div className="donor-card-person">
+                    <div className="donor-avatar">
+                      <User size={24} fill="currentColor" strokeWidth={1.6} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 className="donor-name">{donor.fullName}</h3>
+                      <div className="donor-location">
+                        <MapPin size={13} className="red-icon" />
+                        <span>{donor.city}</span>
+                      </div>
                     </div>
                   </div>
+                  <span className="blood-pill">{donor.bloodGroup}</span>
                 </div>
-                <span className="blood-pill">{donor.bloodGroup}</span>
-              </div>
 
-              <span className="avail-badge">
-                <span className="dot" aria-hidden="true" />
-                Available
-              </span>
+                <span className="avail-badge">
+                  <span className="dot" aria-hidden="true" />
+                  Available
+                </span>
 
-              <button
-                type="button"
-                className="btn-outline-red full"
-                onClick={() => onSelectDonor(donor)}
-              >
-                <Eye size={16} />
-                <span>View Details</span>
-              </button>
-            </article>
-          ))}
-        </div>
+                <button
+                  type="button"
+                  className="btn-outline-red full"
+                  onClick={() => onSelectDonor(donor)}
+                >
+                  <Eye size={16} />
+                  <span>View Details</span>
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Be a Hero CTA Banner */}
