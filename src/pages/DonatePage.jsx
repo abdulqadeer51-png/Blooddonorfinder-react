@@ -3,12 +3,14 @@ import {
   ArrowLeft,
   Building2,
   Calendar,
+  Clock,
   Droplet,
   Eye,
   Heart,
   MapPin,
   Phone,
   Send,
+  ShieldAlert,
   User,
 } from 'lucide-react';
 import { BannerWaves, BloodDropLogo, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
@@ -17,9 +19,11 @@ import { BloodGroupSelector, GlossySwitch } from '../components/UiAtoms';
 export default function DonatePage({
   theme,
   user,
+  cooldown = { canPost: true, remainingDays: 0, lastPostDate: '', nextEligibleDate: '' },
   onBack,
   onPublish,
   onPreview,
+  onGoMyPosts,
 }) {
   const [fullName, setFullName] = useState(user.fullName || '');
   const [phone, setPhone] = useState(user.phone || '');
@@ -36,6 +40,7 @@ export default function DonatePage({
     bloodGroup,
     city: city.trim() || 'Peshawar',
     area: area.trim(),
+    photoUrl: user.photoUrl || '',
     available,
     sharePhone,
     verified: true,
@@ -48,6 +53,12 @@ export default function DonatePage({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!cooldown.canPost) {
+      setError(
+        `You already published a donation post on ${cooldown.lastPostDate}. Next post allowed on ${cooldown.nextEligibleDate}.`
+      );
+      return;
+    }
     if (!fullName.trim()) {
       setError('Please enter your full name.');
       return;
@@ -116,6 +127,45 @@ export default function DonatePage({
         </div>
       </section>
 
+      {/* 6-Month Donation Cooldown Notice */}
+      {!cooldown.canPost && (
+        <section className="cooldown-banner" role="alert">
+          <div className="cooldown-header">
+            <div className="cooldown-icon-box">
+              <ShieldAlert size={24} />
+            </div>
+            <div>
+              <h3 className="cooldown-title">6-Month Donation Cooldown Active</h3>
+              <p className="cooldown-sub">
+                For donor safety, blood donation is only allowed once every 6 months. You can publish your next listing after the cooldown ends.
+              </p>
+            </div>
+          </div>
+          <div className="cooldown-stats-row">
+            <div className="cooldown-stat-tile">
+              <span>Last Post Date</span>
+              <strong>{cooldown.lastPostDate}</strong>
+            </div>
+            <div className="cooldown-stat-tile">
+              <span>Next Eligible Date</span>
+              <strong>{cooldown.nextEligibleDate}</strong>
+            </div>
+            <div className="cooldown-stat-tile accent">
+              <span>Time Remaining</span>
+              <strong>
+                <Clock size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                {cooldown.remainingDays} {cooldown.remainingDays === 1 ? 'Day' : 'Days'}
+              </strong>
+            </div>
+          </div>
+          {onGoMyPosts && (
+            <button type="button" className="btn-outline-red" onClick={onGoMyPosts}>
+              View My Active Post
+            </button>
+          )}
+        </section>
+      )}
+
       {/* Form Grid */}
       <form className="page-stack" onSubmit={handleSubmit}>
         <div className="two-col-desktop">
@@ -123,13 +173,23 @@ export default function DonatePage({
           <div className="page-stack" style={{ gap: 20 }}>
             <div className="glass-card form-card">
               <div className="card-section-header">
-                <div className="gloss-icon-badge round">
-                  <User size={22} fill="currentColor" />
-                </div>
+                {user.photoUrl ? (
+                  <img
+                    src={user.photoUrl}
+                    alt={user.fullName}
+                    className="form-avatar-preview"
+                  />
+                ) : (
+                  <div className="gloss-icon-badge round">
+                    <User size={22} fill="currentColor" />
+                  </div>
+                )}
                 <div>
                   <h2 className="card-section-title">Personal Details</h2>
                   <p className="card-section-sub">
-                    Enter your legal name and contact phone number
+                    {user.photoUrl
+                      ? 'Your profile photo will appear on your listing'
+                      : 'Enter your legal name and contact phone number'}
                   </p>
                 </div>
               </div>
@@ -286,9 +346,17 @@ export default function DonatePage({
             )}
 
             <div className="input-stack">
-              <button type="submit" className="btn-primary-gloss full">
-                <Send size={18} />
-                <span>Publish Donor Listing</span>
+              <button
+                type="submit"
+                className="btn-primary-gloss full"
+                disabled={!cooldown.canPost}
+              >
+                {cooldown.canPost ? <Send size={18} /> : <Clock size={18} />}
+                <span>
+                  {cooldown.canPost
+                    ? 'Publish Donor Listing'
+                    : `Available in ${cooldown.remainingDays} Days`}
+                </span>
               </button>
               <button
                 type="button"

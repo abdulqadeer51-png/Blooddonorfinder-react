@@ -24,6 +24,7 @@ import {
   createDonorListing,
   deleteDonorListing,
   fetchUserProfile,
+  getDonationCooldown,
   getFirebaseErrorMessage,
   loadTheme,
   normalizeUser,
@@ -133,6 +134,11 @@ export default function App() {
     [donors, firebaseUser]
   );
 
+  const cooldown = useMemo(
+    () => getDonationCooldown(donors, firebaseUser?.uid || ''),
+    [donors, firebaseUser]
+  );
+
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.unread).length,
     [notifications]
@@ -155,8 +161,17 @@ export default function App() {
 
   const handlePublishDonor = async (draft) => {
     if (!requireAuth()) return;
+    if (!cooldown.canPost) {
+      showToast(
+        `Next post allowed on ${cooldown.nextEligibleDate} (${cooldown.remainingDays} days left).`
+      );
+      return;
+    }
     try {
-      await createDonorListing(draft, firebaseUser.uid);
+      await createDonorListing(
+        { ...draft, photoUrl: draft.photoUrl || user.photoUrl || '' },
+        firebaseUser.uid
+      );
       setNotifications((prev) => [
         {
           id: `n-${Date.now()}`,
@@ -213,7 +228,10 @@ export default function App() {
       showToast('Uploading profile photo...');
       const url = await uploadProfilePhoto(firebaseUser.uid, file);
       setUser((prev) => ({ ...prev, photoUrl: url }));
-      showToast('Profile photo updated!');
+      setDonors((prev) =>
+        prev.map((d) => (d.ownerId === firebaseUser.uid ? { ...d, photoUrl: url } : d))
+      );
+      showToast('Profile photo updated on your profile & listings!');
     } catch (err) {
       showToast(getFirebaseErrorMessage(err));
     }
@@ -375,15 +393,18 @@ export default function App() {
           <DonatePage
             theme={theme}
             user={user}
+            cooldown={cooldown}
             onBack={() => navigateTo('home')}
             onPublish={handlePublishDonor}
             onPreview={setPreviewDraft}
+            onGoMyPosts={() => navigateTo('posts')}
           />
         )}
         {activeTab === 'posts' && (
           <MyPostsPage
             theme={theme}
             posts={myPosts}
+            cooldown={cooldown}
             onBack={() => navigateTo('home')}
             onDeletePost={handleDeletePost}
             onToggleAvailability={handleTogglePostAvailability}

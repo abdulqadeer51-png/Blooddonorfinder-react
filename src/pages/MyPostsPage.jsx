@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Clock,
   Droplet,
   Heart,
   MapPin,
@@ -13,6 +14,7 @@ import { BannerWaves, BloodBagIllustration, BloodDropLogo, EcgLine } from '../co
 export default function MyPostsPage({
   theme,
   posts,
+  cooldown = { canPost: true, remainingDays: 0, nextEligibleDate: '' },
   onBack,
   onDeletePost,
   onToggleAvailability,
@@ -163,16 +165,36 @@ export default function MyPostsPage({
           floatingHearts
         />
         <h2 className="empty-state-title">
-          {posts.length === 0 ? 'No Donation Posts Yet' : 'Want to Add Another Listing?'}
+          {posts.length === 0
+            ? 'No Donation Posts Yet'
+            : !cooldown.canPost
+              ? 'Thank You for Donating!'
+              : 'Want to Add Another Listing?'}
         </h2>
         <p className="empty-state-sub">
           {posts.length === 0
             ? 'Create a donation post to help someone in need.'
-            : 'Create a new donation post to help more patients across your city.'}
+            : !cooldown.canPost
+              ? `Next blood donation post will unlock on ${cooldown.nextEligibleDate} (${cooldown.remainingDays} days remaining).`
+              : 'Create a new donation post to help more patients across your city.'}
         </p>
-        <button type="button" className="btn-primary-gloss" onClick={onCreateNew}>
-          <Plus size={20} strokeWidth={2.8} />
-          <span>Create New Post</span>
+        <button
+          type="button"
+          className="btn-primary-gloss"
+          onClick={onCreateNew}
+          disabled={!cooldown.canPost && posts.length > 0}
+        >
+          {!cooldown.canPost && posts.length > 0 ? (
+            <>
+              <Clock size={18} />
+              <span>Available in {cooldown.remainingDays} Days</span>
+            </>
+          ) : (
+            <>
+              <Plus size={20} strokeWidth={2.8} />
+              <span>Create New Post</span>
+            </>
+          )}
         </button>
       </section>
     </div>

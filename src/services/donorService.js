@@ -13,10 +13,13 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { auth, db, googleProvider, storage } from './firebaseConfig';
@@ -86,9 +89,67 @@ function toTimestampMs(value) {
   return 0;
 }
 
+export function getNextEligibleDate(lastPostMs) {
+  const next = new Date(lastPostMs);
+  next.setMonth(next.getMonth() + 6);
+  return next;
+}
+
+/**
+ * Checks whether a registered donor is allowed to publish a new post.
+ * Policy: 1 donation post every 6 calendar months per user.
+ */
+export function getDonationCooldown(donors = [], uid = '') {
+  if (!uid) {
+    return {
+      canPost: true,
+      lastPostMs: 0,
+      lastPostDate: '',
+      nextEligibleDate: '',
+      remainingDays: 0,
+    };
+  }
+
+  const latestMs = donors
+    .filter((d) => d.ownerId === uid && d.sortTime > 0)
+    .reduce((max, d) => Math.max(max, d.sortTime), 0);
+
+  if (!latestMs) {
+    return {
+      canPost: true,
+      lastPostMs: 0,
+      lastPostDate: '',
+      nextEligibleDate: '',
+      remainingDays: 0,
+    };
+  }
+
+  const nextDate = getNextEligibleDate(latestMs);
+  const now = Date.now();
+  const diffMs = nextDate.getTime() - now;
+
+  if (diffMs <= 0) {
+    return {
+      canPost: true,
+      lastPostMs: latestMs,
+      lastPostDate: formatPostedDate(latestMs),
+      nextEligibleDate: formatPostedDate(nextDate.getTime()),
+      remainingDays: 0,
+    };
+  }
+
+  return {
+    canPost: false,
+    lastPostMs: latestMs,
+    lastPostDate: formatPostedDate(latestMs),
+    nextEligibleDate: formatPostedDate(nextDate.getTime()),
+    remainingDays: Math.ceil(diffMs / (1000 * 60 * 60 * 24)),
+  };
+}
+
 /**
  * Normalizes Firestore `donors` documents using the exact Flutter schema:
- * { area, available, blood, city, createdAt, name, sharePhone, userId }
+ * { area, available, blood, city, createdAt, name, sharePhone, userId, photoUrl? }
  */
 export function normalizeDonor(id, data = {}) {
   return {
@@ -99,6 +160,7 @@ export function normalizeDonor(id, data = {}) {
     city: data.city || '',
     area: data.area || '',
     phone: data.phone || '',
+    photoUrl: data.photoUrl || data.photoURL || data.avatar || data.imageUrl || '',
     sharePhone: Boolean(data.sharePhone),
     available:
       typeof data.available === 'boolean'
@@ -241,6 +303,16 @@ export async function uploadProfilePhoto(uid, file) {
   } catch {
     // Profile photo URL is still updated on Firebase Auth below
   }
+  // Best-effort sync of photoUrl onto the user's existing donor posts
+  try {
+    const q = query(collection(db, COLLECTIONS.donors), where('userId', '==', uid));
+    const snap = await getDocs(q);
+    await Promise.all(
+      snap.docs.map((d) => updateDoc(doc(db, COLLECTIONS.donors, d.id), { photoUrl: url }))
+    );
+  } catch {
+    // Older donor docs or strict update rules may skip photo sync
+  }
   if (auth.currentUser) {
     await updateProfile(auth.currentUser, { photoURL: url });
   }
@@ -276,11 +348,26 @@ export async function fetchDonorPhone(donorId) {
 }
 
 /**
- * Writes exact Flutter schema:
- * - `donors/{id}`: { area, available, blood, city, createdAt, name, sharePhone, userId }
+ * Writes exact Flutter schema (+ optional photoUrl):
+ * - Enforces 6-month cooldown per registered user.
+ * - `donors/{id}`: { area, available, blood, city, createdAt, name, sharePhone, userId, photoUrl }
  * - `donorContacts/{id}`: { phone, userId }
  */
 export async function createDonorListing(draft, uid) {
+  // Server-side query check for 6-month donation cooldown
+  const existingQuery = query(collection(db, COLLECTIONS.donors), where('userId', '==', uid));
+  const existingSnap = await getDocs(existingQuery);
+  const existingItems = existingSnap.docs.map((d) => normalizeDonor(d.id, d.data()));
+  const cooldown = getDonationCooldown(existingItems, uid);
+
+  if (!cooldown.canPost) {
+    const err = new Error(
+      `You can publish again on ${cooldown.nextEligibleDate} (${cooldown.remainingDays} days remaining). Blood donation is only allowed once every 6 months.`
+    );
+    err.code = 'donor/cooldown-active';
+    throw err;
+  }
+
   const donorPayload = {
     area: (draft.area || '').trim(),
     available: Boolean(draft.available),
@@ -288,6 +375,7 @@ export async function createDonorListing(draft, uid) {
     city: (draft.city || '').trim(),
     createdAt: serverTimestamp(),
     name: (draft.fullName || '').trim(),
+    photoUrl: (draft.photoUrl || '').trim(),
     sharePhone: Boolean(draft.sharePhone),
     userId: uid,
   };
@@ -342,6 +430,8 @@ export function getFirebaseErrorMessage(error) {
     }
     case 'auth/operation-not-allowed':
       return 'This sign-in method is not enabled in Firebase Console.';
+    case 'donor/cooldown-active':
+      return error.message;
     case 'permission-denied':
       return 'Firestore permission denied. Check your Security Rules or sign in first.';
     default:

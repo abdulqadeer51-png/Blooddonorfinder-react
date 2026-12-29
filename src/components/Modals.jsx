@@ -58,6 +58,8 @@ function DonorDetailContent({ donor, currentUserId, onClose }) {
     };
   }, [donor.id, donor.phone, canReadContact]);
 
+  const [imgFailed, setImgFailed] = useState(false);
+  const showPhoto = Boolean(donor.photoUrl && !imgFailed);
   const cleanPhone = (phone || '').replace(/[^\d+]/g, '');
   const hasPhone = Boolean(cleanPhone);
 
@@ -72,7 +74,18 @@ function DonorDetailContent({ donor, currentUserId, onClose }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
-          <div className="big-blood-orb">{donor.bloodGroup}</div>
+          {showPhoto ? (
+            <div className="detail-photo-avatar">
+              <img
+                src={donor.photoUrl}
+                alt={donor.fullName}
+                onError={() => setImgFailed(true)}
+              />
+              <span className="detail-photo-blood">{donor.bloodGroup}</span>
+            </div>
+          ) : (
+            <div className="big-blood-orb">{donor.bloodGroup}</div>
+          )}
           <div>
             <h3 style={{ fontSize: 21, fontWeight: 800, marginBottom: 4 }}>{donor.fullName}</h3>
             <div className="donor-location" style={{ marginBottom: 8 }}>

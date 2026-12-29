@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ArrowUpRight,
   Calendar,
@@ -19,7 +20,9 @@ function getInitials(name = '') {
 }
 
 export default function DonorCard({ donor, onViewDetails }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const initials = getInitials(donor.fullName);
+  const showPhoto = Boolean(donor.photoUrl && !imgFailed);
   const locationText = donor.area
     ? `${donor.area}, ${donor.city}`
     : donor.city || 'Location not set';
@@ -28,11 +31,21 @@ export default function DonorCard({ donor, onViewDetails }) {
     <article className="donor-pro-card">
       <div className="donor-pro-glow" aria-hidden="true" />
 
-      {/* Header: Avatar + Identity + Blood Group Medallion */}
+      {/* Header: Avatar / Photo + Identity + Blood Group Medallion */}
       <div className="donor-pro-header">
         <div className="donor-pro-identity">
-          <div className="donor-pro-avatar">
-            <span>{initials}</span>
+          <div className={`donor-pro-avatar ${showPhoto ? 'has-photo' : ''}`}>
+            {showPhoto ? (
+              <img
+                src={donor.photoUrl}
+                alt={donor.fullName}
+                className="donor-pro-avatar-img"
+                loading="lazy"
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <span>{initials}</span>
+            )}
             {donor.verified && (
               <span className="donor-verified-dot" title="Verified donor" aria-label="Verified">
                 <ShieldCheck size={12} strokeWidth={2.8} />
