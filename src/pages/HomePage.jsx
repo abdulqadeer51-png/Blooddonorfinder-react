@@ -1,14 +1,16 @@
+import { useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
-  Eye,
-  Heart,
-  MapPin,
-  Search,
-  User,
-  Zap,
   Droplets,
+  Heart,
+  Search,
+  Users,
+  Zap,
 } from 'lucide-react';
 import { BannerWaves, BloodBagIllustration, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
+import DonorCard, { DonorCardSkeleton } from '../components/DonorCard';
+import { BLOOD_GROUPS } from '../data/mockData';
 
 export default function HomePage({
   theme,
@@ -17,7 +19,24 @@ export default function HomePage({
   onNavigate,
   onSelectDonor,
 }) {
-  const availableDonors = donors.filter((d) => d.available).slice(0, 6);
+  const [groupFilter, setGroupFilter] = useState('All');
+
+  const stats = useMemo(() => {
+    const availableCount = donors.filter((d) => d.available).length;
+    const uniqueGroups = new Set(donors.map((d) => d.bloodGroup)).size;
+    return {
+      total: donors.length,
+      available: availableCount,
+      groups: uniqueGroups,
+    };
+  }, [donors]);
+
+  const displayedDonors = useMemo(() => {
+    return donors
+      .filter((d) => d.available)
+      .filter((d) => groupFilter === 'All' || d.bloodGroup === groupFilter)
+      .slice(0, 6);
+  }, [donors, groupFilter]);
 
   return (
     <div className="home-stack page-enter">
@@ -48,6 +67,39 @@ export default function HomePage({
         </div>
       </section>
 
+      {/* Live Network Stats Bar */}
+      <section className="stats-strip" aria-label="Network statistics">
+        <div className="stat-card">
+          <div className="stat-icon-wrap">
+            <Users size={19} />
+          </div>
+          <div>
+            <div className="stat-value">{loading ? '—' : stats.total}</div>
+            <div className="stat-label">Registered Donors</div>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon-wrap green">
+            <Activity size={19} />
+          </div>
+          <div>
+            <div className="stat-value">{loading ? '—' : stats.available}</div>
+            <div className="stat-label">Available Now</div>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon-wrap">
+            <Droplets size={19} />
+          </div>
+          <div>
+            <div className="stat-value">{loading ? '—' : stats.groups}</div>
+            <div className="stat-label">Blood Groups Active</div>
+          </div>
+        </div>
+      </section>
+
       {/* Two Quick Action Cards */}
       <section className="quick-actions-grid" aria-label="Quick actions">
         <button
@@ -57,11 +109,11 @@ export default function HomePage({
         >
           <div className="quick-action-left">
             <div className="quick-action-icon-box">
-              <Search size={30} strokeWidth={2.5} />
+              <Search size={28} strokeWidth={2.5} />
             </div>
             <div>
               <div className="quick-action-title">Find Blood Donor</div>
-              <div className="quick-action-sub">Search by blood group</div>
+              <div className="quick-action-sub">Search by blood group &amp; city</div>
             </div>
           </div>
           <span className="round-arrow-btn" aria-hidden="true">
@@ -76,11 +128,11 @@ export default function HomePage({
         >
           <div className="quick-action-left">
             <div className="quick-action-icon-box soft">
-              <Droplets size={30} strokeWidth={2.4} />
+              <Droplets size={28} strokeWidth={2.4} />
             </div>
             <div>
               <div className="quick-action-title">Donate Blood</div>
-              <div className="quick-action-sub">Share your details</div>
+              <div className="quick-action-sub">Publish your donor listing</div>
             </div>
           </div>
           <span className="round-arrow-btn" aria-hidden="true">
@@ -91,10 +143,13 @@ export default function HomePage({
 
       {/* Available Donors */}
       <section>
-        <div className="section-header">
+        <div className="section-header" style={{ marginBottom: 14 }}>
           <div className="section-title-bar">
             <span className="section-accent-bar" aria-hidden="true" />
-            <h2 className="section-title">Available Donors</h2>
+            <div>
+              <h2 className="section-title">Available Donors</h2>
+              <p className="section-subtitle">Live verified listings synced from Firestore</p>
+            </div>
           </div>
           <button
             type="button"
@@ -106,67 +161,67 @@ export default function HomePage({
           </button>
         </div>
 
+        {/* Sleek Blood Group Quick Filter Bar */}
+        <div className="home-filter-strip" role="tablist" aria-label="Filter by blood group">
+          {['All', ...BLOOD_GROUPS].map((group) => (
+            <button
+              key={group}
+              type="button"
+              role="tab"
+              aria-selected={groupFilter === group}
+              className={`home-filter-pill ${groupFilter === group ? 'active' : ''}`}
+              onClick={() => setGroupFilter(group)}
+            >
+              {group}
+            </button>
+          ))}
+        </div>
+
         {loading ? (
-          <div className="glass-card empty-state-box" style={{ padding: '36px 20px' }}>
-            <Droplets size={34} className="red-icon" />
-            <div className="empty-state-title" style={{ fontSize: 18 }}>
-              Loading Donors...
-            </div>
-            <p className="empty-state-sub" style={{ marginBottom: 0 }}>
-              Syncing live listings from Firebase Firestore.
-            </p>
+          <div className="donors-grid">
+            <DonorCardSkeleton />
+            <DonorCardSkeleton />
+            <DonorCardSkeleton />
           </div>
-        ) : availableDonors.length === 0 ? (
-          <div className="glass-card empty-state-box" style={{ padding: '36px 20px' }}>
-            <Droplets size={34} className="red-icon" />
-            <div className="empty-state-title" style={{ fontSize: 18 }}>
-              No Available Donors Yet
+        ) : displayedDonors.length === 0 ? (
+          <div className="glass-card empty-state-box" style={{ padding: '40px 20px' }}>
+            <Droplets size={36} className="red-icon" />
+            <div className="empty-state-title" style={{ fontSize: 19 }}>
+              {groupFilter === 'All'
+                ? 'No Available Donors Yet'
+                : `No ${groupFilter} Donors Available`}
             </div>
             <p className="empty-state-sub">
-              Be the first to publish a donor listing or check your Firestore collection name.
+              {groupFilter === 'All'
+                ? 'Be the first lifesaver to publish a blood donor listing.'
+                : `Try viewing another blood group or browse all registered donors.`}
             </p>
-            <button
-              type="button"
-              className="btn-primary-gloss sm"
-              onClick={() => onNavigate('donate')}
-            >
-              Donate Blood
-            </button>
+            {groupFilter !== 'All' ? (
+              <button
+                type="button"
+                className="btn-outline-red"
+                onClick={() => setGroupFilter('All')}
+              >
+                Show All Groups
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn-primary-gloss sm"
+                onClick={() => onNavigate('donate')}
+              >
+                Donate Blood
+              </button>
+            )}
           </div>
         ) : (
           <div className="donors-grid">
-            {availableDonors.map((donor) => (
-              <article key={donor.id} className="glass-card interactive donor-card">
-                <div className="donor-card-top">
-                  <div className="donor-card-person">
-                    <div className="donor-avatar">
-                      <User size={24} fill="currentColor" strokeWidth={1.6} />
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <h3 className="donor-name">{donor.fullName}</h3>
-                      <div className="donor-location">
-                        <MapPin size={13} className="red-icon" />
-                        <span>{donor.city}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="blood-pill">{donor.bloodGroup}</span>
-                </div>
-
-                <span className="avail-badge">
-                  <span className="dot" aria-hidden="true" />
-                  Available
-                </span>
-
-                <button
-                  type="button"
-                  className="btn-outline-red full"
-                  onClick={() => onSelectDonor(donor)}
-                >
-                  <Eye size={16} />
-                  <span>View Details</span>
-                </button>
-              </article>
+            {displayedDonors.map((donor) => (
+              <DonorCard
+                key={donor.id}
+                donor={donor}
+                onViewDetails={onSelectDonor}
+              />
             ))}
           </div>
         )}

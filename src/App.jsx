@@ -409,7 +409,20 @@ export default function App() {
       </main>
 
       <footer className="site-footer">
-        Blood Donor Finder &bull; Every Drop Counts &bull; Connected to Firebase
+        <div className="site-footer-inner">
+          <div className="footer-brand">
+            <BloodDropLogo size={24} showCross idSuffix="footer-brand" />
+            <span>
+              <strong>Blood Donor Finder</strong> — Every Drop Counts
+            </span>
+          </div>
+          <div className="footer-links">
+            <button type="button" onClick={() => navigateTo('home')}>Home</button>
+            <button type="button" onClick={() => navigateTo('find')}>Find Donor</button>
+            <button type="button" onClick={() => navigateTo('donate')}>Donate</button>
+            <button type="button" onClick={() => navigateTo('posts')}>My Posts</button>
+          </div>
+        </div>
       </footer>
 
       {/* Mobile Floating Bottom Navigation Bar */}

@@ -4,16 +4,15 @@ import {
   ArrowRight,
   Building2,
   Droplet,
-  Eye,
   Heart,
   MapPin,
   Search,
   SlidersHorizontal,
-  User,
   Users,
   Zap,
 } from 'lucide-react';
 import { BannerWaves, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
+import DonorCard from '../components/DonorCard';
 import { BloodGroupSelector } from '../components/UiAtoms';
 
 export default function FindDonorPage({
@@ -300,39 +299,11 @@ export default function FindDonorPage({
         ) : (
           <div className="donors-grid">
             {filteredDonors.map((donor) => (
-              <article key={donor.id} className="glass-card interactive donor-card">
-                <div className="donor-card-top">
-                  <div className="donor-card-person">
-                    <div className="donor-avatar">
-                      <User size={24} fill="currentColor" strokeWidth={1.6} />
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <h3 className="donor-name">{donor.fullName}</h3>
-                      <div className="donor-location">
-                        <MapPin size={13} className="red-icon" />
-                        <span>
-                          {donor.area ? `${donor.area}, ${donor.city}` : donor.city}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="blood-pill">{donor.bloodGroup}</span>
-                </div>
-
-                <span className={`avail-badge ${donor.available ? '' : 'unavailable'}`}>
-                  <span className="dot" aria-hidden="true" />
-                  {donor.available ? 'Available' : 'Unavailable'}
-                </span>
-
-                <button
-                  type="button"
-                  className="btn-outline-red full"
-                  onClick={() => onSelectDonor(donor)}
-                >
-                  <Eye size={16} />
-                  <span>View Details</span>
-                </button>
-              </article>
+              <DonorCard
+                key={donor.id}
+                donor={donor}
+                onViewDetails={onSelectDonor}
+              />
             ))}
           </div>
         )}
