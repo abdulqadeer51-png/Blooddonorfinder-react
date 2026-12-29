@@ -8,9 +8,14 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { BannerWaves, BloodBagIllustration, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
-import DonorCard, { DonorCardSkeleton } from '../components/DonorCard';
-import { BLOOD_GROUPS } from '../data/mockData';
+import {
+  BannerWaves,
+  BloodBagIllustration,
+  EcgLine,
+  GlowingDropHandsIllustration,
+} from '../components/common';
+import { DonorCard, DonorCardSkeleton } from '../components/donors';
+import { BLOOD_GROUPS } from '../constants/appConstants';
 
 export default function HomePage({
   theme,

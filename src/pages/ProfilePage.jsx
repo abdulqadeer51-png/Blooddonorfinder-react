@@ -15,8 +15,13 @@ import {
   Sun,
   User,
 } from 'lucide-react';
-import { BannerWaves, BloodDropLogo, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
-import { GlossySwitch } from '../components/UiAtoms';
+import {
+  BannerWaves,
+  BloodDropLogo,
+  EcgLine,
+  GlossySwitch,
+  GlowingDropHandsIllustration,
+} from '../components/common';
 
 export default function ProfilePage({
   theme,

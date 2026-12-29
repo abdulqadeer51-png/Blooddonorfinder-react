@@ -1,22 +1,7 @@
 import { Check } from 'lucide-react';
-import { BLOOD_GROUPS } from '../data/mockData';
+import { BLOOD_GROUPS } from '../../constants/appConstants';
 
-export function GlossySwitch({ checked, onChange, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      className={`gloss-switch ${checked ? 'on' : ''}`}
-      onClick={() => onChange(!checked)}
-    >
-      <span className="gloss-switch-thumb" />
-    </button>
-  );
-}
-
-export function BloodGroupSelector({ value, onChange, allowClear = false }) {
+export default function BloodGroupSelector({ value, onChange, allowClear = false }) {
   const handleSelect = (group) => {
     if (allowClear && value === group) {
       onChange('');

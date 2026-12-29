@@ -22,6 +22,12 @@ import {
   where,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { THEME_STORAGE_KEY } from '../constants/appConstants';
+import {
+  formatPostedDate,
+  getDonationCooldown,
+  toTimestampMs,
+} from '../utils/dateUtils';
 import { auth, db, googleProvider, storage } from './firebaseConfig';
 
 // Exact Firestore collection names matching the Flutter Blood Donor Finder app
@@ -31,7 +37,7 @@ export const COLLECTIONS = {
   users: 'users',
 };
 
-const THEME_STORAGE_KEY = 'bdf_theme_v1';
+/* ==================== THEME ==================== */
 
 export function loadTheme() {
   const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -42,110 +48,7 @@ export function saveTheme(theme) {
   localStorage.setItem(THEME_STORAGE_KEY, theme);
 }
 
-export function formatPostedDate(value) {
-  if (!value) {
-    return new Date().toLocaleDateString('en-US', {
-      month: 'short',
-      day: '2-digit',
-      year: 'numeric',
-    });
-  }
-  if (typeof value?.toDate === 'function') {
-    return value.toDate().toLocaleDateString('en-US', {
-      month: 'short',
-      day: '2-digit',
-      year: 'numeric',
-    });
-  }
-  if (typeof value === 'number') {
-    return new Date(value).toLocaleDateString('en-US', {
-      month: 'short',
-      day: '2-digit',
-      year: 'numeric',
-    });
-  }
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value);
-    if (!Number.isNaN(parsed) && value.includes('T')) {
-      return new Date(parsed).toLocaleDateString('en-US', {
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric',
-      });
-    }
-    return value;
-  }
-  return '';
-}
-
-function toTimestampMs(value) {
-  if (!value) return 0;
-  if (typeof value?.toMillis === 'function') return value.toMillis();
-  if (typeof value === 'number') return value;
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value);
-    return Number.isNaN(parsed) ? 0 : parsed;
-  }
-  return 0;
-}
-
-export function getNextEligibleDate(lastPostMs) {
-  const next = new Date(lastPostMs);
-  next.setMonth(next.getMonth() + 6);
-  return next;
-}
-
-/**
- * Checks whether a registered donor is allowed to publish a new post.
- * Policy: 1 donation post every 6 calendar months per user.
- */
-export function getDonationCooldown(donors = [], uid = '') {
-  if (!uid) {
-    return {
-      canPost: true,
-      lastPostMs: 0,
-      lastPostDate: '',
-      nextEligibleDate: '',
-      remainingDays: 0,
-    };
-  }
-
-  const latestMs = donors
-    .filter((d) => d.ownerId === uid && d.sortTime > 0)
-    .reduce((max, d) => Math.max(max, d.sortTime), 0);
-
-  if (!latestMs) {
-    return {
-      canPost: true,
-      lastPostMs: 0,
-      lastPostDate: '',
-      nextEligibleDate: '',
-      remainingDays: 0,
-    };
-  }
-
-  const nextDate = getNextEligibleDate(latestMs);
-  const now = Date.now();
-  const diffMs = nextDate.getTime() - now;
-
-  if (diffMs <= 0) {
-    return {
-      canPost: true,
-      lastPostMs: latestMs,
-      lastPostDate: formatPostedDate(latestMs),
-      nextEligibleDate: formatPostedDate(nextDate.getTime()),
-      remainingDays: 0,
-    };
-  }
-
-  return {
-    canPost: false,
-    lastPostMs: latestMs,
-    lastPostDate: formatPostedDate(latestMs),
-    nextEligibleDate: formatPostedDate(nextDate.getTime()),
-    remainingDays: Math.ceil(diffMs / (1000 * 60 * 60 * 24)),
-  };
-}
+/* ==================== NORMALIZERS ==================== */
 
 /**
  * Normalizes Firestore `donors` documents using the exact Flutter schema:
@@ -337,9 +240,6 @@ export function subscribeToDonors(onData, onError) {
   );
 }
 
-/**
- * Fetches private contact phone from `donorContacts/{donorId}` (matching Flutter schema).
- */
 export async function fetchDonorPhone(donorId) {
   const snap = await getDoc(doc(db, COLLECTIONS.donorContacts, donorId));
   if (!snap.exists()) return null;
@@ -347,14 +247,7 @@ export async function fetchDonorPhone(donorId) {
   return data?.phone || null;
 }
 
-/**
- * Writes exact Flutter schema (+ optional photoUrl):
- * - Enforces 6-month cooldown per registered user.
- * - `donors/{id}`: { area, available, blood, city, createdAt, name, sharePhone, userId, photoUrl }
- * - `donorContacts/{id}`: { phone, userId }
- */
 export async function createDonorListing(draft, uid) {
-  // Server-side query check for 6-month donation cooldown
   const existingQuery = query(collection(db, COLLECTIONS.donors), where('userId', '==', uid));
   const existingSnap = await getDocs(existingQuery);
   const existingItems = existingSnap.docs.map((d) => normalizeDonor(d.id, d.data()));
@@ -404,37 +297,5 @@ export async function deleteDonorListing(id) {
     await deleteDoc(doc(db, COLLECTIONS.donorContacts, id));
   } catch {
     // Some older donor documents may not have a matching donorContacts document
-  }
-}
-
-export function getFirebaseErrorMessage(error) {
-  const code = error?.code || '';
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Invalid email or password.';
-    case 'auth/email-already-in-use':
-      return 'This email is already registered. Try signing in instead.';
-    case 'auth/weak-password':
-      return 'Password should be at least 6 characters.';
-    case 'auth/invalid-email':
-      return 'Please enter a valid email address.';
-    case 'auth/popup-closed-by-user':
-      return 'Google sign-in popup was closed.';
-    case 'auth/popup-blocked':
-      return 'Popup was blocked by your browser. Please allow popups and try again.';
-    case 'auth/unauthorized-domain': {
-      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-      return `Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
-    }
-    case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled in Firebase Console.';
-    case 'donor/cooldown-active':
-      return error.message;
-    case 'permission-denied':
-      return 'Firestore permission denied. Check your Security Rules or sign in first.';
-    default:
-      return error?.message || 'Something went wrong. Please try again.';
   }
 }

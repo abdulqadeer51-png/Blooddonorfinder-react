@@ -1,31 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Bell,
-  CheckCircle2,
-  FileText,
-  HandHeart,
-  Home,
-  LogIn,
-  Moon,
-  Search,
-  Sun,
-  User,
-} from 'lucide-react';
-import { BloodDropLogo } from './components/Artwork';
+import { Toast } from './components/common';
+import { Footer, MobileBottomNav, Navbar } from './components/layout';
 import {
   AuthModal,
   DonorDetailModal,
   EditProfileModal,
   NotificationsDropdown,
   PreviewListingModal,
-} from './components/Modals';
-import { INITIAL_NOTIFICATIONS } from './data/mockData';
+} from './components/modals';
+import { GUEST_USER, INITIAL_NOTIFICATIONS } from './constants/appConstants';
+import {
+  DonatePage,
+  FindDonorPage,
+  HomePage,
+  MyPostsPage,
+  ProfilePage,
+} from './pages';
 import {
   createDonorListing,
   deleteDonorListing,
   fetchUserProfile,
-  getDonationCooldown,
-  getFirebaseErrorMessage,
   loadTheme,
   normalizeUser,
   resetPassword,
@@ -40,28 +34,8 @@ import {
   updateDonorAvailability,
   uploadProfilePhoto,
 } from './services/donorService';
-import HomePage from './pages/HomePage';
-import FindDonorPage from './pages/FindDonorPage';
-import DonatePage from './pages/DonatePage';
-import MyPostsPage from './pages/MyPostsPage';
-import ProfilePage from './pages/ProfilePage';
-
-const NAV_ITEMS = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'find', label: 'Find Donor', icon: Search },
-  { id: 'donate', label: 'Donate', icon: HandHeart },
-  { id: 'posts', label: 'My Posts', icon: FileText },
-  { id: 'profile', label: 'Profile', icon: User },
-];
-
-const GUEST_USER = {
-  uid: '',
-  fullName: 'Guest User',
-  email: 'Not signed in',
-  phone: '',
-  city: 'Peshawar',
-  photoUrl: '',
-};
+import { getFirebaseErrorMessage } from './services/firebaseErrors';
+import { getDonationCooldown } from './utils/dateUtils';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
@@ -87,13 +61,7 @@ export default function App() {
     saveTheme(theme);
   }, [theme]);
 
-  const showToast = (msg) => {
-    setToast(msg);
-    window.clearTimeout(window.__bdfToastTimer);
-    window.__bdfToastTimer = window.setTimeout(() => setToast(''), 3200);
-  };
-
-  // Subscribe to Firebase Auth
+  // Subscribe to Firebase Auth state
   useEffect(() => {
     const unsubscribe = subscribeToAuth(async (fbUser) => {
       setFirebaseUser(fbUser);
@@ -143,6 +111,12 @@ export default function App() {
     () => notifications.filter((n) => n.unread).length,
     [notifications]
   );
+
+  const showToast = (msg) => {
+    setToast(msg);
+    window.clearTimeout(window.__bdfToastTimer);
+    window.__bdfToastTimer = window.setTimeout(() => setToast(''), 3200);
+  };
 
   const requireAuth = () => {
     if (!firebaseUser) {
@@ -257,107 +231,33 @@ export default function App() {
       showToast('Signed in successfully!');
       return result;
     } catch (err) {
-      const friendly = new Error(getFirebaseErrorMessage(err));
-      friendly.friendlyMessage = getFirebaseErrorMessage(err);
+      const msg = getFirebaseErrorMessage(err);
+      const friendly = new Error(msg);
+      friendly.friendlyMessage = msg;
       throw friendly;
     }
-  };
-
-  const handleMarkAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   };
 
   return (
     <div className="app-shell">
       <div className="app-bg-glow" aria-hidden="true" />
 
-      {/* Sticky Top Header */}
-      <header className="top-header">
-        <div className="top-header-inner">
-          <button
-            type="button"
-            className="brand-btn"
-            onClick={() => navigateTo('home')}
-          >
-            <span className="brand-drop-wrap">
-              <BloodDropLogo size={40} showCross idSuffix="brand" />
-            </span>
-            <span className="brand-title">
-              <span className="brand-title-top">Blood Donor</span>
-              <span className="brand-title-bottom">Finder</span>
-            </span>
-          </button>
+      <Navbar
+        activeTab={activeTab}
+        theme={theme}
+        authReady={authReady}
+        isSignedIn={Boolean(firebaseUser)}
+        myPostsCount={myPosts.length}
+        unreadCount={unreadCount}
+        onNavigate={navigateTo}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onToggleNotifications={() => setNotifOpen((v) => !v)}
+      />
 
-          <nav className="desktop-nav" aria-label="Primary navigation">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className={`desktop-nav-btn ${activeTab === id ? 'active' : ''}`}
-                onClick={() => navigateTo(id)}
-              >
-                <Icon size={17} strokeWidth={activeTab === id ? 2.5 : 2} />
-                <span>{label}</span>
-                {id === 'posts' && myPosts.length > 0 && (
-                  <span className="nav-count-badge">{myPosts.length}</span>
-                )}
-              </button>
-            ))}
-          </nav>
-
-          <div className="header-actions">
-            {authReady && !firebaseUser && (
-              <button
-                type="button"
-                className="btn-primary-gloss sm"
-                onClick={() => setAuthModalOpen(true)}
-              >
-                <LogIn size={15} />
-                <span>Sign In</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="icon-circle-btn"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            >
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button
-              type="button"
-              className="icon-circle-btn"
-              onClick={() => setNotifOpen((v) => !v)}
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-              {unreadCount > 0 && <span className="notif-dot" />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
       <main className="main-content">
         {firestoreError && (
-          <div
-            className="glass-card"
-            style={{
-              padding: '14px 18px',
-              marginBottom: 18,
-              borderColor: 'rgba(255,42,61,0.55)',
-              background: 'var(--bg-danger-soft)',
-              color: 'var(--text-red-soft)',
-              fontSize: 13.5,
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="firestore-alert-bar">
             <span>Firebase Notice: {firestoreError}</span>
             {!firebaseUser && (
               <button
@@ -429,43 +329,15 @@ export default function App() {
         )}
       </main>
 
-      <footer className="site-footer">
-        <div className="site-footer-inner">
-          <div className="footer-brand">
-            <BloodDropLogo size={24} showCross idSuffix="footer-brand" />
-            <span>
-              <strong>Blood Donor Finder</strong> — Every Drop Counts
-            </span>
-          </div>
-          <div className="footer-links">
-            <button type="button" onClick={() => navigateTo('home')}>Home</button>
-            <button type="button" onClick={() => navigateTo('find')}>Find Donor</button>
-            <button type="button" onClick={() => navigateTo('donate')}>Donate</button>
-            <button type="button" onClick={() => navigateTo('posts')}>My Posts</button>
-          </div>
-        </div>
-      </footer>
+      <Footer onNavigate={navigateTo} />
+      <MobileBottomNav activeTab={activeTab} onNavigate={navigateTo} />
 
-      {/* Mobile Floating Bottom Navigation Bar */}
-      <nav className="bottom-nav" aria-label="Mobile navigation">
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`bottom-nav-btn ${activeTab === id ? 'active' : ''}`}
-            onClick={() => navigateTo(id)}
-          >
-            <Icon size={21} strokeWidth={activeTab === id ? 2.5 : 1.9} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
-
-      {/* Modals & Dropdowns */}
       <NotificationsDropdown
         open={notifOpen}
         notifications={notifications}
-        onMarkAllRead={handleMarkAllRead}
+        onMarkAllRead={() =>
+          setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+        }
         onClose={() => setNotifOpen(false)}
       />
       <DonorDetailModal
@@ -494,22 +366,15 @@ export default function App() {
         onGoogleSignIn={() => wrapAuthAction(() => signInWithGoogle())}
         onResetPassword={(email) =>
           resetPassword(email).catch((err) => {
-            const friendly = new Error(getFirebaseErrorMessage(err));
-            friendly.friendlyMessage = getFirebaseErrorMessage(err);
+            const msg = getFirebaseErrorMessage(err);
+            const friendly = new Error(msg);
+            friendly.friendlyMessage = msg;
             throw friendly;
           })
         }
       />
 
-      {/* Toast */}
-      {toast && (
-        <div className="toast-container" role="status" aria-live="polite">
-          <div className="toast-pill">
-            <CheckCircle2 size={18} color="#22C55E" />
-            <span>{toast}</span>
-          </div>
-        </div>
-      )}
+      <Toast message={toast} />
     </div>
   );
 }

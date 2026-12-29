@@ -11,9 +11,13 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { BannerWaves, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
-import DonorCard from '../components/DonorCard';
-import { BloodGroupSelector } from '../components/UiAtoms';
+import {
+  BannerWaves,
+  BloodGroupSelector,
+  EcgLine,
+  GlowingDropHandsIllustration,
+} from '../components/common';
+import { DonorCard } from '../components/donors';
 
 export default function FindDonorPage({
   theme,

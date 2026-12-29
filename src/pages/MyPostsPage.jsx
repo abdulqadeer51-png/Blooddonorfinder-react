@@ -9,7 +9,12 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { BannerWaves, BloodBagIllustration, BloodDropLogo, EcgLine } from '../components/Artwork';
+import {
+  BannerWaves,
+  BloodBagIllustration,
+  BloodDropLogo,
+  EcgLine,
+} from '../components/common';
 
 export default function MyPostsPage({
   theme,

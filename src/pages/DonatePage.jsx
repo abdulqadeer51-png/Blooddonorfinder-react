@@ -13,8 +13,14 @@ import {
   ShieldAlert,
   User,
 } from 'lucide-react';
-import { BannerWaves, BloodDropLogo, EcgLine, GlowingDropHandsIllustration } from '../components/Artwork';
-import { BloodGroupSelector, GlossySwitch } from '../components/UiAtoms';
+import {
+  BannerWaves,
+  BloodDropLogo,
+  BloodGroupSelector,
+  EcgLine,
+  GlossySwitch,
+  GlowingDropHandsIllustration,
+} from '../components/common';
 
 export default function DonatePage({
   theme,
