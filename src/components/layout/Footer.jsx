@@ -14,6 +14,7 @@ export default function Footer({ onNavigate }) {
           <button type="button" onClick={() => onNavigate('home')}>Home</button>
           <button type="button" onClick={() => onNavigate('find')}>Find Donor</button>
           <button type="button" onClick={() => onNavigate('donate')}>Donate</button>
+          <button type="button" onClick={() => onNavigate('chats')}>Chat</button>
           <button type="button" onClick={() => onNavigate('posts')}>My Posts</button>
         </div>
       </div>

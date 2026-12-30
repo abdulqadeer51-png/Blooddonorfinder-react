@@ -22,6 +22,9 @@ export function getFirebaseErrorMessage(error) {
     case 'auth/operation-not-allowed':
       return 'This sign-in method is not enabled in Firebase Console.';
     case 'donor/cooldown-active':
+    case 'chat/self-chat':
+    case 'chat/empty-message':
+    case 'chat/message-too-long':
       return error.message;
     case 'permission-denied':
       return 'Firestore permission denied. Check your Security Rules or sign in first.';

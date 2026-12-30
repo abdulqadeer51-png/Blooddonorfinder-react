@@ -1,4 +1,4 @@
-import { FileText, HandHeart, Home, Search, User } from 'lucide-react';
+import { FileText, HandHeart, Home, MessageCircle, Search, User } from 'lucide-react';
 
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -6,6 +6,7 @@ export const NAV_ITEMS = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'find', label: 'Find Donor', icon: Search },
   { id: 'donate', label: 'Donate', icon: HandHeart },
+  { id: 'chats', label: 'Chat', icon: MessageCircle },
   { id: 'posts', label: 'My Posts', icon: FileText },
   { id: 'profile', label: 'Profile', icon: User },
 ];

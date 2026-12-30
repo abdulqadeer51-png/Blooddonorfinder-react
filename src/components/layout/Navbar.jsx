@@ -8,6 +8,7 @@ export default function Navbar({
   authReady,
   isSignedIn,
   myPostsCount,
+  unreadChatCount = 0,
   unreadCount,
   onNavigate,
   onToggleTheme,
@@ -32,20 +33,28 @@ export default function Navbar({
         </button>
 
         <nav className="desktop-nav" aria-label="Primary navigation">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`desktop-nav-btn ${activeTab === id ? 'active' : ''}`}
-              onClick={() => onNavigate(id)}
-            >
-              <Icon size={17} strokeWidth={activeTab === id ? 2.5 : 2} />
-              <span>{label}</span>
-              {id === 'posts' && myPostsCount > 0 && (
-                <span className="nav-count-badge">{myPostsCount}</span>
-              )}
-            </button>
-          ))}
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const isActive = activeTab === id || (id === 'chats' && activeTab === 'chat');
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`desktop-nav-btn ${isActive ? 'active' : ''}`}
+                onClick={() => onNavigate(id)}
+              >
+                <Icon size={17} strokeWidth={isActive ? 2.5 : 2} />
+                <span>{label}</span>
+                {id === 'posts' && myPostsCount > 0 && (
+                  <span className="nav-count-badge">{myPostsCount}</span>
+                )}
+                {id === 'chats' && unreadChatCount > 0 && (
+                  <span className="nav-count-badge unread-chat">
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="header-actions">

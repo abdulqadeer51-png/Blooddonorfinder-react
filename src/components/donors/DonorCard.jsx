@@ -5,6 +5,7 @@ import {
   Eye,
   Lock,
   MapPin,
+  MessageCircle,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
@@ -19,10 +20,16 @@ function getInitials(name = '') {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export default function DonorCard({ donor, onViewDetails }) {
+export default function DonorCard({
+  donor,
+  currentUserId = '',
+  onViewDetails,
+  onStartChat,
+}) {
   const [imgFailed, setImgFailed] = useState(false);
   const initials = getInitials(donor.fullName);
   const showPhoto = Boolean(donor.photoUrl && !imgFailed);
+  const isOwnListing = Boolean(currentUserId && donor.ownerId === currentUserId);
   const locationText = donor.area
     ? `${donor.area}, ${donor.city}`
     : donor.city || 'Location not set';
@@ -90,17 +97,30 @@ export default function DonorCard({ donor, onViewDetails }) {
       </div>
 
       {/* Action Footer */}
-      <button
-        type="button"
-        className="donor-pro-cta"
-        onClick={() => onViewDetails(donor)}
-      >
-        <span className="donor-pro-cta-left">
-          <Eye size={16} />
-          <span>View Donor Details</span>
-        </span>
-        <ArrowUpRight size={16} className="donor-pro-cta-arrow" />
-      </button>
+      <div className="donor-pro-actions">
+        <button
+          type="button"
+          className="donor-pro-cta"
+          onClick={() => onViewDetails(donor)}
+        >
+          <span className="donor-pro-cta-left">
+            <Eye size={15} />
+            <span>Details</span>
+          </span>
+          <ArrowUpRight size={15} className="donor-pro-cta-arrow" />
+        </button>
+
+        {!isOwnListing && onStartChat && (
+          <button
+            type="button"
+            className="donor-chat-now-btn"
+            onClick={() => onStartChat(donor)}
+          >
+            <MessageCircle size={15} />
+            <span>Chat Now</span>
+          </button>
+        )}
+      </div>
     </article>
   );
 }

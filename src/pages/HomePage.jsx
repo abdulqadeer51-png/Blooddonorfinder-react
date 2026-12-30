@@ -20,9 +20,11 @@ import { BLOOD_GROUPS } from '../constants/appConstants';
 export default function HomePage({
   theme,
   donors,
+  currentUserId = '',
   loading = false,
   onNavigate,
   onSelectDonor,
+  onStartChat,
 }) {
   const [groupFilter, setGroupFilter] = useState('All');
 
@@ -225,7 +227,9 @@ export default function HomePage({
               <DonorCard
                 key={donor.id}
                 donor={donor}
+                currentUserId={currentUserId}
                 onViewDetails={onSelectDonor}
+                onStartChat={onStartChat}
               />
             ))}
           </div>

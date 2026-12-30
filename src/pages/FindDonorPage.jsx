@@ -22,9 +22,11 @@ import { DonorCard } from '../components/donors';
 export default function FindDonorPage({
   theme,
   donors,
+  currentUserId = '',
   userCity,
   onBack,
   onSelectDonor,
+  onStartChat,
 }) {
   const [selectedGroup, setSelectedGroup] = useState('A+');
   const [cityQuery, setCityQuery] = useState('');
@@ -306,7 +308,9 @@ export default function FindDonorPage({
               <DonorCard
                 key={donor.id}
                 donor={donor}
+                currentUserId={currentUserId}
                 onViewDetails={onSelectDonor}
+                onStartChat={onStartChat}
               />
             ))}
           </div>

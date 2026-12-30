@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { Lock, MapPin, MessageCircle, Phone, ShieldCheck, X } from 'lucide-react';
 import { fetchDonorPhone } from '../../services/donorService';
 
-export default function DonorDetailModal({ donor, currentUserId, onClose }) {
+export default function DonorDetailModal({
+  donor,
+  currentUserId,
+  onClose,
+  onStartChat,
+}) {
   if (!donor) return null;
   return (
     <DonorDetailContent
@@ -10,11 +15,12 @@ export default function DonorDetailModal({ donor, currentUserId, onClose }) {
       donor={donor}
       currentUserId={currentUserId}
       onClose={onClose}
+      onStartChat={onStartChat}
     />
   );
 }
 
-function DonorDetailContent({ donor, currentUserId, onClose }) {
+function DonorDetailContent({ donor, currentUserId, onClose, onStartChat }) {
   const isOwner = Boolean(currentUserId && donor.ownerId === currentUserId);
   const canReadContact = donor.sharePhone || isOwner;
   const [phone, setPhone] = useState(donor.phone || '');
@@ -125,33 +131,52 @@ function DonorDetailContent({ donor, currentUserId, onClose }) {
           </div>
         </div>
 
-        {hasPhone && canReadContact ? (
-          <div className="input-stack">
-            <a href={`tel:${cleanPhone}`} className="btn-primary-gloss full">
-              <Phone size={18} />
-              <span>Call Donor</span>
-            </a>
-            <a
-              href={`https://wa.me/${cleanPhone.replace(/\+/g, '')}?text=${encodeURIComponent(
-                `Assalam o Alaikum ${donor.fullName}, I found your ${donor.bloodGroup} blood donor listing on Blood Donor Finder.`
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-outline-red full"
+        <div className="input-stack">
+          {!isOwner && onStartChat && (
+            <button
+              type="button"
+              className="btn-primary-gloss full"
+              onClick={() => {
+                onClose();
+                onStartChat(donor);
+              }}
             >
               <MessageCircle size={18} />
-              <span>Send WhatsApp Message</span>
-            </a>
-          </div>
-        ) : (
-          <div className="modal-notice-box">
-            {!canReadContact
-              ? 'This donor has chosen to keep their phone number private.'
-              : loadingPhone
-                ? 'Fetching donor contact from Firestore...'
-                : phoneError || 'No contact phone number was saved for this listing.'}
-          </div>
-        )}
+              <span>Chat Now</span>
+            </button>
+          )}
+
+          {hasPhone && canReadContact ? (
+            <>
+              <a
+                href={`tel:${cleanPhone}`}
+                className={!isOwner && onStartChat ? 'btn-outline-red full' : 'btn-primary-gloss full'}
+              >
+                <Phone size={18} />
+                <span>Call Donor</span>
+              </a>
+              <a
+                href={`https://wa.me/${cleanPhone.replace(/\+/g, '')}?text=${encodeURIComponent(
+                  `Assalam o Alaikum ${donor.fullName}, I found your ${donor.bloodGroup} blood donor listing on Blood Donor Finder.`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-outline-red full"
+              >
+                <MessageCircle size={18} />
+                <span>Send WhatsApp Message</span>
+              </a>
+            </>
+          ) : (
+            <div className="modal-notice-box">
+              {!canReadContact
+                ? 'This donor has chosen to keep their phone number private.'
+                : loadingPhone
+                  ? 'Fetching donor contact from Firestore...'
+                  : phoneError || 'No contact phone number was saved for this listing.'}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
