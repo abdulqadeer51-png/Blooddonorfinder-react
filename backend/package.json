@@ -1,0 +1,23 @@
+{
+  "name": "blooddonorfinder-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Production Express REST API and Firebase Admin backend for Blood Donor Finder",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "check": "node --check src/server.js && node --check src/app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "firebase-admin": "^13.2.0",
+    "helmet": "^8.1.0"
+  }
+}
