@@ -53,30 +53,13 @@ export default function MyPostsPage({
           stroke={theme === 'dark' ? '#FF3A4D' : '#E00018'}
           opacity={theme === 'dark' ? 0.9 : 0.72}
         />
-        <div
-          className="hero-banner-content"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 22,
-            maxWidth: 680,
-          }}
-        >
-          <div style={{ flexShrink: 0 }}>
+        <div className="hero-banner-content posts-hero-content">
+          <div className="posts-hero-logo">
             <BloodDropLogo size={76} showCross idSuffix={`posts-hdr-${theme}`} />
           </div>
-          <div
-            style={{
-              width: 1.5,
-              height: 58,
-              background:
-                theme === 'dark' ? 'rgba(255,255,255,0.28)' : 'rgba(13,27,62,0.18)',
-              flexShrink: 0,
-            }}
-            aria-hidden="true"
-          />
-          <div>
-            <h2 className="hero-heading" style={{ fontSize: 'clamp(22px, 2.8vw, 32px)', marginBottom: 6 }}>
+          <div className="posts-hero-divider" aria-hidden="true" />
+          <div style={{ minWidth: 0 }}>
+            <h2 className="hero-heading" style={{ fontSize: 'clamp(21px, 2.8vw, 32px)', marginBottom: 6 }}>
               Your Donation Posts
             </h2>
             <p className="hero-sub">
