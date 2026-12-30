@@ -1614,24 +1614,29 @@ a {
   .quick-actions-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
+    align-items: stretch;
   }
 
   .quick-action-card {
     flex-direction: column;
     align-items: flex-start;
-    padding: 20px;
+    justify-content: space-between;
+    padding: 18px 18px 16px;
+    gap: 14px;
+    height: 100%;
   }
 
   .quick-action-left {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
+    width: 100%;
   }
 
   .round-arrow-btn {
-    position: absolute;
-    bottom: 16px;
-    right: 16px;
+    position: static;
+    align-self: flex-end;
+    margin-top: auto;
     width: 34px;
     height: 34px;
   }
@@ -3481,7 +3486,8 @@ body,
   }
 
   .quick-action-card {
-    padding: 16px 14px 48px;
+    padding: 16px 14px 14px;
+    gap: 12px;
   }
 
   .quick-action-icon-box {
@@ -3496,13 +3502,14 @@ body,
 
   .quick-action-sub {
     font-size: 12px;
+    line-height: 1.38;
   }
 
   .round-arrow-btn {
-    bottom: 12px;
-    right: 12px;
-    width: 30px;
-    height: 30px;
+    position: static;
+    align-self: flex-end;
+    width: 32px;
+    height: 32px;
   }
 
   .form-card {
